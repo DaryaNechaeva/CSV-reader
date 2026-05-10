@@ -240,3 +240,15 @@ int compute_cell(Cell *cell, Table *table) {
   cell->state = CELL_COMPUTED;
   return 0;
 }
+
+int compute_table(Table *table) {
+  for (size_t i = 0; i < table->num_rows; i++) {
+    for (size_t j = 0; j < table->num_cols; j++) {
+      Cell *cell = &table->cells[i][j];
+      if (cell->source != NULL) {
+        compute_cell(cell, table);
+      }
+    }
+  }
+  return 0;
+}
