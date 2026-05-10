@@ -1,4 +1,5 @@
 #include "parser.h"
+#include "hashmap.h"
 #include "table.h"
 #include <stddef.h>
 #include <stdio.h>
@@ -151,6 +152,24 @@ int csv_load(const char *filepath, Table *table) {
       table->cells[table->num_rows][j].value = 0;
     }
     table->num_rows++;
+  }
+
+  for (size_t i = 0; i < table->num_cols; i++) {
+    if (hashmap_set(&table->col_map, table->col_names[i], i) != 0) {
+      fclose(fptr);
+      table_free(table);
+      return 1;
+    }
+  }
+
+  char key_buf[32];
+  for (size_t i = 0; i < table->num_rows; i++) {
+    snprintf(key_buf, sizeof(key_buf), "%zu", table->row_ids[i]);
+    if (hashmap_set(&table->row_map, key_buf, i) != 0) {
+      fclose(fptr);
+      table_free(table);
+      return 1;
+    }
   }
 
   fclose(fptr);

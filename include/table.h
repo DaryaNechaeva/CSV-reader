@@ -1,4 +1,5 @@
 #pragma once
+#include "hashmap.h"
 #include <stddef.h>
 
 #define MAX_COL_NAME 256
@@ -22,8 +23,10 @@ typedef struct {
 typedef struct {
   char **col_names;
   size_t num_cols;
+  HashMap col_map;
   size_t *row_ids;
   size_t num_rows;
+  HashMap row_map;
   Cell **cells;
   size_t row_cap;
 } Table;
