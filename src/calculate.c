@@ -1,4 +1,5 @@
 #include "calculate.h"
+#include "hashmap.h"
 #include "table.h"
 
 #include <ctype.h>
@@ -47,17 +48,13 @@ static int parse_addr(const char *addr, char *col_name, size_t col_name_size,
 }
 
 static size_t find_col_index(const Table *t, const char *name) {
-  for (size_t i = 0; i < t->num_cols; i++)
-    if (strcmp(t->col_names[i], name) == 0)
-      return i;
-  return SIZE_MAX;
+  return hashmap_get(&t->col_map, name);
 }
 
 static size_t find_row_index(const Table *t, size_t row_id) {
-  for (size_t i = 0; i < t->num_rows; i++)
-    if (t->row_ids[i] == row_id)
-      return i;
-  return SIZE_MAX;
+  char key_buf[32];
+  snprintf(key_buf, sizeof(key_buf), "%zu", row_id);
+  return hashmap_get(&t->row_map, key_buf);
 }
 
 static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
