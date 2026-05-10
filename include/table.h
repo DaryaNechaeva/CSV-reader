@@ -1,6 +1,11 @@
 #pragma once
 #include <stddef.h>
 
+#define MAX_COL_NAME 256
+#define MAX_LINE_LEN 1024
+#define MAX_TOKENS 256
+#define START_CAPACITY 8
+
 typedef enum {
   CELL_SOURCE,
   CELL_COMPUTED,
@@ -10,7 +15,7 @@ typedef enum {
 
 typedef struct {
   char *source;
-  int value;
+  long value;
   CellState state;
 } Cell;
 
@@ -24,7 +29,5 @@ typedef struct {
 } Table;
 
 void table_init(Table *table);
-
 void table_free(Table *table);
-
 void print_csv(const Table *table);

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-size_t split_csv_line(char *str, char **tokens, size_t max_tokens) {
+static size_t split_csv_line(char *str, char **tokens, size_t max_tokens) {
   if (!str || !tokens || max_tokens == 0) {
     return 0;
   }
@@ -36,7 +36,7 @@ int csv_load(const char *filepath, Table *table) {
     return 1;
   }
 
-  char line[1024];
+  char line[MAX_LINE_LEN];
   if (!fgets(line, sizeof(line), fptr)) {
     fprintf(stderr, "Error reading file\n");
     fclose(fptr);
@@ -49,8 +49,8 @@ int csv_load(const char *filepath, Table *table) {
     header_ptr++;
   }
 
-  char *tokens[256];
-  size_t col_count = split_csv_line(header_ptr, tokens, 256);
+  char *tokens[MAX_TOKENS];
+  size_t col_count = split_csv_line(header_ptr, tokens, MAX_TOKENS);
   if (col_count == 0) {
     fprintf(stderr, "Error: header does not contain columns\n");
     fclose(fptr);
@@ -78,7 +78,7 @@ int csv_load(const char *filepath, Table *table) {
     memcpy(table->col_names[i], tokens[i], len);
   }
 
-  table->row_cap = 8;
+  table->row_cap = START_CAPACITY;
   table->row_ids = malloc(table->row_cap * sizeof(size_t));
   table->cells = malloc(table->row_cap * sizeof(Cell *));
   if (!table->row_ids || !table->cells) {
@@ -94,7 +94,7 @@ int csv_load(const char *filepath, Table *table) {
       continue;
     }
 
-    size_t field_count = split_csv_line(line, tokens, 256);
+    size_t field_count = split_csv_line(line, tokens, MAX_TOKENS);
     if (field_count != table->num_cols + 1) {
       fprintf(stderr, "Error: column count mismatch in row\n");
       table_free(table);
