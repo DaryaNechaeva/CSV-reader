@@ -1,5 +1,7 @@
 #include "table.h"
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 void table_init(Table *table) {
   table->col_names = NULL;
@@ -37,4 +39,30 @@ void table_free(Table *table) {
   table->num_rows = 0;
   table->cells = NULL;
   table->row_cap = 0;
+}
+
+void print_csv(const Table *table) {
+  printf(",");
+  for (size_t j = 0; j < table->num_cols; j++) {
+    printf("%s", table->col_names[j]);
+    if (j + 1 < table->num_cols)
+      printf(",");
+  }
+  printf("\n");
+  for (size_t i = 0; i < table->num_rows; i++) {
+    printf("%zu", table->row_ids[i]);
+    for (size_t j = 0; j < table->num_cols; j++) {
+      Cell *c = &table->cells[i][j];
+      printf(",");
+      if (c->state == CELL_COMPUTED) {
+        printf("%d", c->value);
+      } else if (c->state == CELL_ERROR || c->state == CELL_COMPUTING) {
+        printf("ERR");
+      } else if (c->source == NULL || c->source[0] == '\0') {
+      } else {
+        printf("%s", c->source);
+      }
+    }
+    printf("\n");
+  }
 }
