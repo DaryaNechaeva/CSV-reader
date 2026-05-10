@@ -3,9 +3,25 @@
 
 #include <ctype.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+typedef enum { ARG_NUM, ARG_REF } ArgKind;
+
+typedef struct {
+  ArgKind kind;
+  int num;
+  size_t ref_row_idx;
+  size_t ref_col_idx;
+} ParsedArg;
+
+typedef struct {
+  ParsedArg left;
+  char op;
+  ParsedArg right;
+} ParsedFormula;
 
 static int parse_addr(const char *addr, char *col_name, size_t col_name_size,
                       size_t *row_num) {
@@ -30,33 +46,18 @@ static int parse_addr(const char *addr, char *col_name, size_t col_name_size,
   return 0;
 }
 
-Cell *find_cell(Table *table, const char *addr) {
-  char col_name[256];
-  size_t row_num;
+static size_t find_col_index(const Table *t, const char *name) {
+  for (size_t i = 0; i < t->num_cols; i++)
+    if (strcmp(t->col_names[i], name) == 0)
+      return i;
+  return SIZE_MAX;
+}
 
-  if (parse_addr(addr, col_name, sizeof(col_name), &row_num) != 0) {
-    return NULL;
-  }
-  size_t col_idx;
-  for (col_idx = 0; col_idx < table->num_cols; col_idx++) {
-    if (strcmp(table->col_names[col_idx], col_name) == 0) {
-      break;
-    }
-  }
-  if (col_idx == table->num_cols) {
-    return NULL;
-  }
-
-  size_t row_idx;
-  for (row_idx = 0; row_idx < table->num_rows; row_idx++) {
-    if (table->row_ids[row_idx] == row_num) {
-      break;
-    }
-  }
-  if (row_idx == table->num_rows) {
-    return NULL;
-  }
-  return &table->cells[row_idx][col_idx];
+static size_t find_row_index(const Table *t, size_t row_id) {
+  for (size_t i = 0; i < t->num_rows; i++)
+    if (t->row_ids[i] == row_id)
+      return i;
+  return SIZE_MAX;
 }
 
 static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
@@ -87,29 +88,23 @@ static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
   if (len == 0)
     return -1;
 
-  char buf[256];
+  char buf[MAX_COL_NAME];
   if (len >= sizeof(buf))
     return -1;
   memcpy(buf, start, len);
   buf[len] = '\0';
 
-  char col_name[256];
+  char col_name[MAX_COL_NAME];
   size_t row_num;
   if (parse_addr(buf, col_name, sizeof(col_name), &row_num) != 0)
     return -1;
 
-  size_t col_idx;
-  for (col_idx = 0; col_idx < table->num_cols; col_idx++)
-    if (strcmp(table->col_names[col_idx], col_name) == 0)
-      break;
-  if (col_idx == table->num_cols)
+  size_t col_idx = find_col_index(table, col_name);
+  if (col_idx == SIZE_MAX)
     return -1;
 
-  size_t row_idx;
-  for (row_idx = 0; row_idx < table->num_rows; row_idx++)
-    if (table->row_ids[row_idx] == row_num)
-      break;
-  if (row_idx == table->num_rows)
+  size_t row_idx = find_row_index(table, row_num);
+  if (row_idx == SIZE_MAX)
     return -1;
 
   out->kind = ARG_REF;
@@ -156,7 +151,7 @@ static int parse_formula(const char *source, Table *table, ParsedFormula *out) {
   return 0;
 }
 
-int compute_cell(Cell *cell, Table *table) {
+static int compute_cell(Cell *cell, Table *table) {
   if (cell->state == CELL_COMPUTED)
     return 0;
   if (cell->state == CELL_COMPUTING) {
@@ -180,7 +175,7 @@ int compute_cell(Cell *cell, Table *table) {
       cell->state = CELL_ERROR;
       return -1;
     }
-    cell->value = (int)val;
+    cell->value = val;
     cell->state = CELL_COMPUTED;
     return 0;
   }
@@ -192,7 +187,7 @@ int compute_cell(Cell *cell, Table *table) {
   }
   cell->state = CELL_COMPUTING;
 
-  int left_val, right_val;
+  long left_val, right_val;
   if (f.left.kind == ARG_NUM) {
     left_val = f.left.num;
   } else {
@@ -214,7 +209,7 @@ int compute_cell(Cell *cell, Table *table) {
     right_val = ref->value;
   }
 
-  int result;
+  long result;
   switch (f.op) {
   case '+':
     result = left_val + right_val;
@@ -242,13 +237,12 @@ int compute_cell(Cell *cell, Table *table) {
 }
 
 int compute_table(Table *table) {
+  int status = 0;
   for (size_t i = 0; i < table->num_rows; i++) {
     for (size_t j = 0; j < table->num_cols; j++) {
-      Cell *cell = &table->cells[i][j];
-      if (cell->source != NULL) {
-        compute_cell(cell, table);
-      }
+      if (compute_cell(&table->cells[i][j], table) != 0)
+        status = -1;
     }
   }
-  return 0;
+  return status;
 }

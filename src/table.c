@@ -16,16 +16,18 @@ void table_free(Table *table) {
   if (!table) {
     return;
   }
-  for (size_t i = 0; i < table->num_rows; i++) {
-    Cell *row = table->cells[i];
-    if (row) {
-      for (size_t j = 0; j < table->num_cols; j++) {
-        free(row[j].source);
+  if (table->cells) {
+    for (size_t i = 0; i < table->num_rows; i++) {
+      Cell *row = table->cells[i];
+      if (row) {
+        for (size_t j = 0; j < table->num_cols; j++) {
+          free(row[j].source);
+        }
+        free(row);
       }
-      free(row);
     }
+    free(table->cells);
   }
-  free(table->cells);
   free(table->row_ids);
   if (table->col_names) {
     for (size_t i = 0; i < table->num_cols; i++) {
@@ -54,13 +56,17 @@ void print_csv(const Table *table) {
     for (size_t j = 0; j < table->num_cols; j++) {
       Cell *c = &table->cells[i][j];
       printf(",");
-      if (c->state == CELL_COMPUTED) {
-        printf("%d", c->value);
-      } else if (c->state == CELL_ERROR || c->state == CELL_COMPUTING) {
+      if (c->source == NULL || c->source[0] == '\0')
+        continue;
+      switch (c->state) {
+      case CELL_COMPUTED:
+        printf("%ld", c->value);
+        break;
+      case CELL_ERROR:
+      case CELL_COMPUTING:
+      case CELL_SOURCE:
         printf("ERR");
-      } else if (c->source == NULL || c->source[0] == '\0') {
-      } else {
-        printf("%s", c->source);
+        break;
       }
     }
     printf("\n");
