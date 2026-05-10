@@ -4,6 +4,7 @@
 typedef enum {
   CELL_SOURCE,
   CELL_COMPUTED,
+  CELL_COMPUTING,
   CELL_ERROR,
 } CellState;
 
@@ -21,3 +22,9 @@ typedef struct {
   Cell **cells;
   size_t row_cap;
 } Table;
+
+void table_init(Table *table);
+
+void table_free(Table *table);
+
+void print_csv(const Table *table);
