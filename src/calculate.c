@@ -167,6 +167,12 @@ int compute_cell(Cell *cell, Table *table) {
     return -1;
   }
 
+  if (cell->source == NULL || cell->source[0] == '\0') {
+    cell->value = 0;
+    cell->state = CELL_COMPUTED;
+    return 0;
+  }
+
   if (cell->source[0] != '=') {
     char *end;
     long val = strtol(cell->source, &end, 10);
@@ -186,9 +192,9 @@ int compute_cell(Cell *cell, Table *table) {
   }
   cell->state = CELL_COMPUTING;
 
-  int left, right;
+  int left_val, right_val;
   if (f.left.kind == ARG_NUM) {
-    left = f.left.num;
+    left_val = f.left.num;
   } else {
     Cell *ref = &table->cells[f.left.ref_row_idx][f.left.ref_col_idx];
     if (compute_cell(ref, table) != 0) {
@@ -198,7 +204,7 @@ int compute_cell(Cell *cell, Table *table) {
     left_val = ref->value;
   }
   if (f.right.kind == ARG_NUM) {
-    right = f.left.num;
+    right_val = f.right.num;
   } else {
     Cell *ref = &table->cells[f.right.ref_row_idx][f.right.ref_col_idx];
     if (compute_cell(ref, table) != 0) {
