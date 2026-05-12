@@ -3,6 +3,7 @@
 #include "table.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,7 +14,7 @@ typedef enum { ARG_NUM, ARG_REF } ArgKind;
 
 typedef struct {
   ArgKind kind;
-  int num;
+  int64_t num;
   size_t ref_row_idx;
   size_t ref_col_idx;
 } ParsedArg;
@@ -39,11 +40,16 @@ static int parse_addr(const char *addr, char *col_name, size_t col_name_size,
   memcpy(col_name, addr, i);
   col_name[i] = '\0';
   char *endptr;
-  unsigned long num = strtoul(addr + i, &endptr, 10);
+  size_t num = strtoull(addr + i, &endptr, 10);
+  errno = 0;
+  unsigned long long num = strtoull(addr + i, &endptr, 10);
+  if (errno == ERANGE || endptr == addr + i || *endptr != '\0' || num == 0)
+    return -1;
+  *row_num = (size_t)num;
   if (endptr == addr + i || *endptr != '\0' || num == 0) {
     return -1;
   }
-  *row_num = (size_t)num;
+  *row_num = num;
   return 0;
 }
 
@@ -66,10 +72,10 @@ static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
   const char *start = *cursor;
 
   char *end;
-  long val = strtol(start, &end, 10);
+  int64_t val = strtoll(start, &end, 10);
   if (end != start && (*end == '\0' || *end == ' ' || strchr("+-*/", *end))) {
     out->kind = ARG_NUM;
-    out->num = (int)val;
+    out->num = val;
     *cursor = end;
     return 0;
   }
@@ -167,7 +173,7 @@ static int compute_cell(Cell *cell, Table *table) {
 
   if (cell->source[0] != '=') {
     char *end;
-    long val = strtol(cell->source, &end, 10);
+    int64_t val = strtoll(cell->source, &end, 10);
     if (*end != '\0') {
       cell->state = CELL_ERROR;
       return -1;
@@ -184,7 +190,7 @@ static int compute_cell(Cell *cell, Table *table) {
   }
   cell->state = CELL_COMPUTING;
 
-  long left_val, right_val;
+  int64_t left_val, right_val;
   if (f.left.kind == ARG_NUM) {
     left_val = f.left.num;
   } else {
@@ -206,7 +212,7 @@ static int compute_cell(Cell *cell, Table *table) {
     right_val = ref->value;
   }
 
-  long result;
+  int64_t result;
   switch (f.op) {
   case '+':
     result = left_val + right_val;
@@ -238,7 +244,7 @@ int compute_table(Table *table) {
   for (size_t i = 0; i < table->num_rows; i++) {
     for (size_t j = 0; j < table->num_cols; j++) {
       if (compute_cell(&table->cells[i][j], table) != 0)
-        status = -1;
+        status = 1;
     }
   }
   return status;

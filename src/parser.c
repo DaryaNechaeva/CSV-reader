@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,7 @@ static int is_valid_row_id(const char *str) {
   }
   char *endptr;
   errno = 0;
-  unsigned long val = strtoul(str, &endptr, 10);
+  uint64_t val = strtoull(str, &endptr, 10);
   if (errno == ERANGE || val == 0)
     return 0;
   return 1;
@@ -165,7 +166,7 @@ int csv_load(const char *filepath, Table *table) {
       fclose(fptr);
       return 1;
     }
-    table->row_ids[table->num_rows] = (size_t)strtoul(tokens[0], NULL, 10);
+    table->row_ids[table->num_rows] = (size_t)strtoull(tokens[0], NULL, 10);
     table->cells[table->num_rows] = malloc(table->num_cols * sizeof(Cell));
     if (!table->cells[table->num_rows]) {
       table_free(table);
