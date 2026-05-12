@@ -1,10 +1,38 @@
 #include "parser.h"
 #include "hashmap.h"
+
 #include "table.h"
+#include <ctype.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int is_valid_col_name(const char *name) {
+  if (!name || *name == '\0')
+    return 0;
+  for (size_t i = 0; name[i] != '\0'; i++) {
+    if (!isalpha((unsigned char)name[i]))
+      return 0;
+  }
+  return 1;
+}
+
+static int is_valid_row_id(const char *str) {
+  if (!str || *str == '\0')
+    return 0;
+  for (const char *p = str; *p != '\0'; ++p) {
+    if (!isdigit((unsigned char)*p))
+      return 0;
+  }
+  char *endptr;
+  errno = 0;
+  unsigned long val = strtoul(str, &endptr, 10);
+  if (errno == ERANGE || val == 0)
+    return 0;
+  return 1;
+}
 
 static size_t split_csv_line(char *str, char **tokens, size_t max_tokens) {
   if (!str || !tokens || max_tokens == 0) {
@@ -68,6 +96,14 @@ int csv_load(const char *filepath, Table *table) {
   }
 
   for (size_t i = 0; i < col_count; i++) {
+
+    if (!is_valid_col_name(tokens[i])) {
+      fprintf(stderr, "Error: invalid column name '%s'\n", tokens[i]);
+      table_free(table);
+      fclose(fptr);
+      return 1;
+    }
+
     size_t len = strlen(tokens[i]) + 1;
     table->col_names[i] = malloc(len);
     if (!table->col_names[i]) {
@@ -123,15 +159,13 @@ int csv_load(const char *filepath, Table *table) {
       table->row_cap = new_cap;
     }
 
-    char *endptr;
-    unsigned long row_id = strtoul(tokens[0], &endptr, 10);
-    if (endptr == tokens[0] || *endptr != '\0' || row_id == 0) {
-      fprintf(stderr, "Error: incorrect row number\n");
+    if (!is_valid_row_id(tokens[0])) {
+      fprintf(stderr, "Error: incorrect row number '%s'\n", tokens[0]);
       table_free(table);
       fclose(fptr);
       return 1;
     }
-    table->row_ids[table->num_rows] = (size_t)row_id;
+    table->row_ids[table->num_rows] = (size_t)strtoul(tokens[0], NULL, 10);
     table->cells[table->num_rows] = malloc(table->num_cols * sizeof(Cell));
     if (!table->cells[table->num_rows]) {
       table_free(table);
