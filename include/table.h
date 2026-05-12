@@ -1,6 +1,7 @@
 #pragma once
 #include "hashmap.h"
 #include <stddef.h>
+#include <stdint.h>
 
 #define MAX_COL_NAME 256
 #define MAX_LINE_LEN 1024
@@ -16,7 +17,7 @@ typedef enum {
 
 typedef struct {
   char *source;
-  long value;
+  int64_t value;
   CellState state;
 } Cell;
 

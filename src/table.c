@@ -1,5 +1,6 @@
 #include "table.h"
 #include "hashmap.h"
+#include <inttypes.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,7 +66,7 @@ void print_csv(const Table *table) {
         continue;
       switch (c->state) {
       case CELL_COMPUTED:
-        printf("%ld", c->value);
+        printf("%" PRId64, c->value);
         break;
       case CELL_ERROR:
       case CELL_COMPUTING:
