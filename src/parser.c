@@ -11,8 +11,9 @@
 #include <string.h>
 
 static int is_valid_col_name(const char *name) {
-  if (!name || *name == '\0')
+  if (!name || *name == '\0') {
     return 0;
+  }
   for (size_t i = 0; name[i] != '\0'; i++) {
     if (!isalpha((unsigned char)name[i]))
       return 0;
@@ -21,8 +22,9 @@ static int is_valid_col_name(const char *name) {
 }
 
 static int is_valid_row_id(const char *str) {
-  if (!str || *str == '\0')
+  if (!str || *str == '\0') {
     return 0;
+  }
   for (const char *p = str; *p != '\0'; ++p) {
     if (!isdigit((unsigned char)*p))
       return 0;
@@ -97,7 +99,6 @@ int csv_load(const char *filepath, Table *table) {
   }
 
   for (size_t i = 0; i < col_count; i++) {
-
     if (!is_valid_col_name(tokens[i])) {
       fprintf(stderr, "Error: invalid column name '%s'\n", tokens[i]);
       table_free(table);
@@ -114,6 +115,20 @@ int csv_load(const char *filepath, Table *table) {
       return 1;
     }
     memcpy(table->col_names[i], tokens[i], len);
+
+    if (hashmap_get(&table->col_map, table->col_names[i]) != SIZE_MAX) {
+      fprintf(stderr, "Error: duplicate column name '%s'\n",
+              table->col_names[i]);
+      table_free(table);
+      fclose(fptr);
+      return 1;
+    }
+    if (hashmap_set(&table->col_map, table->col_names[i], i) != 0) {
+      fprintf(stderr, "Error allocate memory\n");
+      table_free(table);
+      fclose(fptr);
+      return 1;
+    }
   }
 
   table->row_cap = START_CAPACITY;
@@ -125,6 +140,8 @@ int csv_load(const char *filepath, Table *table) {
     fclose(fptr);
     return 1;
   }
+
+  char key_buf[32];
 
   while (fgets(line, sizeof(line), fptr)) {
     line[strcspn(line, "\r\n")] = '\0';
@@ -166,7 +183,17 @@ int csv_load(const char *filepath, Table *table) {
       fclose(fptr);
       return 1;
     }
-    table->row_ids[table->num_rows] = (size_t)strtoull(tokens[0], NULL, 10);
+
+    size_t row_id = (size_t)strtoull(tokens[0], NULL, 10);
+    snprintf(key_buf, sizeof(key_buf), "%zu", row_id);
+    if (hashmap_get(&table->row_map, key_buf) != SIZE_MAX) {
+      fprintf(stderr, "Error: duplicate row id %zu\n", row_id);
+      table_free(table);
+      fclose(fptr);
+      return 1;
+    }
+
+    table->row_ids[table->num_rows] = row_id;
     table->cells[table->num_rows] = malloc(table->num_cols * sizeof(Cell));
     if (!table->cells[table->num_rows]) {
       table_free(table);
@@ -186,25 +213,15 @@ int csv_load(const char *filepath, Table *table) {
       table->cells[table->num_rows][j].state = CELL_SOURCE;
       table->cells[table->num_rows][j].value = 0;
     }
+
+    if (hashmap_set(&table->row_map, key_buf, table->num_rows) != 0) {
+      fprintf(stderr, "Error allocate memory\n");
+      table_free(table);
+      fclose(fptr);
+      return 1;
+    }
+
     table->num_rows++;
-  }
-
-  for (size_t i = 0; i < table->num_cols; i++) {
-    if (hashmap_set(&table->col_map, table->col_names[i], i) != 0) {
-      fclose(fptr);
-      table_free(table);
-      return 1;
-    }
-  }
-
-  char key_buf[32];
-  for (size_t i = 0; i < table->num_rows; i++) {
-    snprintf(key_buf, sizeof(key_buf), "%zu", table->row_ids[i]);
-    if (hashmap_set(&table->row_map, key_buf, i) != 0) {
-      fclose(fptr);
-      table_free(table);
-      return 1;
-    }
   }
 
   fclose(fptr);
