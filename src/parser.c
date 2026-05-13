@@ -64,7 +64,7 @@ int csv_load(const char *filepath, Table *table) {
 
   FILE *fptr = fopen(filepath, "r");
   if (!fptr) {
-    fprintf(stderr, "Error open file\n");
+    fprintf(stderr, "Error opening file\n");
     return 1;
   }
 
@@ -151,7 +151,8 @@ int csv_load(const char *filepath, Table *table) {
 
     size_t field_count = split_csv_line(line, tokens, MAX_TOKENS);
     if (field_count != table->num_cols + 1) {
-      fprintf(stderr, "Error: column count mismatch in row\n");
+      fprintf(stderr, "Error: invalid column count in data row %zu\n",
+              table->num_rows + 1);
       table_free(table);
       fclose(fptr);
       return 1;

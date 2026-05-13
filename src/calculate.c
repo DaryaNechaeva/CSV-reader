@@ -150,44 +150,42 @@ static int parse_formula(const char *source, Table *table, ParsedFormula *out) {
   while (*cursor == ' ')
     cursor++;
   if (*cursor != '=') {
-    fprintf(stderr, "Error: formula must start with '='\n");
     return -1;
   }
   cursor++;
 
   if (parse_arg(&cursor, table, &out->left) != 0) {
-    fprintf(stderr, "Error: invalid left argument\n");
     return -1;
   }
 
   while (*cursor == ' ')
     cursor++;
   if (*cursor == '\0' || !strchr("+-*/", *cursor)) {
-    fprintf(stderr, "Error: expected operator + - * /\n");
     return -1;
   }
   out->op = *cursor;
   cursor++;
 
   if (parse_arg(&cursor, table, &out->right) != 0) {
-    fprintf(stderr, "Error: invalid right argument\n");
     return -1;
   }
 
   while (*cursor == ' ')
     cursor++;
   if (*cursor != '\0') {
-    fprintf(stderr, "Error: unexpected characters after formula\n");
     return -1;
   }
   return 0;
 }
 
-static int compute_cell(Cell *cell, Table *table) {
+static int compute_cell(Cell *cell, Table *table, size_t row_idx,
+                        size_t col_idx) {
   if (cell->state == CELL_COMPUTED)
     return 0;
   if (cell->state == CELL_COMPUTING) {
     cell->state = CELL_ERROR;
+    fprintf(stderr, "Error: cell %s%zu has circular reference\n",
+            table->col_names[col_idx], table->row_ids[row_idx]);
     return -1;
   }
   if (cell->state == CELL_ERROR) {
@@ -206,6 +204,8 @@ static int compute_cell(Cell *cell, Table *table) {
     int64_t val = strtoll(cell->source, &end, 10);
     if (*end != '\0' || errno == ERANGE) {
       cell->state = CELL_ERROR;
+      fprintf(stderr, "Error: cell %s%zu has invalid integer value: '%s'\n",
+              table->col_names[col_idx], table->row_ids[row_idx], cell->source);
       return -1;
     }
     cell->value = val;
@@ -216,6 +216,9 @@ static int compute_cell(Cell *cell, Table *table) {
   ParsedFormula f;
   if (parse_formula(cell->source, table, &f) != 0) {
     cell->state = CELL_ERROR;
+    fprintf(stderr, "Error: cell %s%zu has invalid formula: '%s'\n",
+            table->col_names[col_idx], table->row_ids[row_idx], cell->source);
+
     return -1;
   }
   cell->state = CELL_COMPUTING;
@@ -225,7 +228,7 @@ static int compute_cell(Cell *cell, Table *table) {
     left_val = f.left.num;
   } else {
     Cell *ref = &table->cells[f.left.ref_row_idx][f.left.ref_col_idx];
-    if (compute_cell(ref, table) != 0) {
+    if (compute_cell(ref, table, f.left.ref_row_idx, f.left.ref_col_idx) != 0) {
       cell->state = CELL_ERROR;
       return -1;
     }
@@ -235,7 +238,8 @@ static int compute_cell(Cell *cell, Table *table) {
     right_val = f.right.num;
   } else {
     Cell *ref = &table->cells[f.right.ref_row_idx][f.right.ref_col_idx];
-    if (compute_cell(ref, table) != 0) {
+    if (compute_cell(ref, table, f.right.ref_row_idx, f.right.ref_col_idx) !=
+        0) {
       cell->state = CELL_ERROR;
       return -1;
     }
@@ -247,6 +251,8 @@ static int compute_cell(Cell *cell, Table *table) {
   case '+':
     if (check_add(left_val, right_val) != 0) {
       cell->state = CELL_ERROR;
+      fprintf(stderr, "Error: cell %s%zu has integer overflow\n",
+              table->col_names[col_idx], table->row_ids[row_idx]);
       return -1;
     }
     result = left_val + right_val;
@@ -254,6 +260,8 @@ static int compute_cell(Cell *cell, Table *table) {
   case '-':
     if (check_sub(left_val, right_val) != 0) {
       cell->state = CELL_ERROR;
+      fprintf(stderr, "Error: cell %s%zu has integer overflow\n",
+              table->col_names[col_idx], table->row_ids[row_idx]);
       return -1;
     }
     result = left_val - right_val;
@@ -261,13 +269,23 @@ static int compute_cell(Cell *cell, Table *table) {
   case '*':
     if (check_mul(left_val, right_val) != 0) {
       cell->state = CELL_ERROR;
+      fprintf(stderr, "Error: cell %s%zu has integer overflow\n",
+              table->col_names[col_idx], table->row_ids[row_idx]);
       return -1;
     }
     result = left_val * right_val;
     break;
   case '/':
-    if (right_val == 0 || (left_val == INT64_MIN && right_val == -1)) {
+    if (right_val == 0) {
       cell->state = CELL_ERROR;
+      fprintf(stderr, "Error: cell %s%zu has division by zero\n",
+              table->col_names[col_idx], table->row_ids[row_idx]);
+      return -1;
+    }
+    if (left_val == INT64_MIN && right_val == -1) {
+      cell->state = CELL_ERROR;
+      fprintf(stderr, "Error: cell %s%zu has integer overflow\n",
+              table->col_names[col_idx], table->row_ids[row_idx]);
       return -1;
     }
     result = left_val / right_val;
@@ -285,7 +303,7 @@ int compute_table(Table *table) {
   int status = 0;
   for (size_t i = 0; i < table->num_rows; i++) {
     for (size_t j = 0; j < table->num_cols; j++) {
-      if (compute_cell(&table->cells[i][j], table) != 0)
+      if (compute_cell(&table->cells[i][j], table, i, j) != 0)
         status = 1;
     }
   }
