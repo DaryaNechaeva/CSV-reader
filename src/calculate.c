@@ -25,6 +25,38 @@ typedef struct {
   ParsedArg right;
 } ParsedFormula;
 
+static int check_add(int64_t a, int64_t b) {
+  if (b > 0 && a > INT64_MAX - b)
+    return -1;
+  if (b < 0 && a < INT64_MIN - b)
+    return -1;
+  return 0;
+}
+
+static int check_sub(int64_t a, int64_t b) {
+  if (b < 0 && a > INT64_MAX + b)
+    return -1;
+  if (b > 0 && a < INT64_MIN + b)
+    return -1;
+  return 0;
+}
+
+static int check_mul(int64_t a, int64_t b) {
+  if (a == -1)
+    return b == INT64_MIN ? -1 : 0;
+  if (b == -1)
+    return a == INT64_MIN ? -1 : 0;
+  if (a > 0 && b > 0 && a > INT64_MAX / b)
+    return -1;
+  if (a < 0 && b < 0 && a < INT64_MAX / b)
+    return -1;
+  if (a > 0 && b < 0 && b < INT64_MIN / a)
+    return -1;
+  if (a < 0 && b > 0 && a < INT64_MIN / b)
+    return -1;
+  return 0;
+}
+
 static int parse_addr(const char *addr, char *col_name, size_t col_name_size,
                       size_t *row_num) {
   size_t i = 0;
@@ -40,16 +72,11 @@ static int parse_addr(const char *addr, char *col_name, size_t col_name_size,
   memcpy(col_name, addr, i);
   col_name[i] = '\0';
   char *endptr;
-  size_t num = strtoull(addr + i, &endptr, 10);
   errno = 0;
   unsigned long long num = strtoull(addr + i, &endptr, 10);
   if (errno == ERANGE || endptr == addr + i || *endptr != '\0' || num == 0)
     return -1;
   *row_num = (size_t)num;
-  if (endptr == addr + i || *endptr != '\0' || num == 0) {
-    return -1;
-  }
-  *row_num = num;
   return 0;
 }
 
@@ -72,8 +99,10 @@ static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
   const char *start = *cursor;
 
   char *end;
+  errno = 0;
   int64_t val = strtoll(start, &end, 10);
-  if (end != start && (*end == '\0' || *end == ' ' || strchr("+-*/", *end))) {
+  if (end != start && errno != ERANGE &&
+      (*end == '\0' || *end == ' ' || strchr("+-*/", *end))) {
     out->kind = ARG_NUM;
     out->num = val;
     *cursor = end;
@@ -173,8 +202,9 @@ static int compute_cell(Cell *cell, Table *table) {
 
   if (cell->source[0] != '=') {
     char *end;
+    errno = 0;
     int64_t val = strtoll(cell->source, &end, 10);
-    if (*end != '\0') {
+    if (*end != '\0' || errno == ERANGE) {
       cell->state = CELL_ERROR;
       return -1;
     }
@@ -215,16 +245,28 @@ static int compute_cell(Cell *cell, Table *table) {
   int64_t result;
   switch (f.op) {
   case '+':
+    if (check_add(left_val, right_val) != 0) {
+      cell->state = CELL_ERROR;
+      return -1;
+    }
     result = left_val + right_val;
     break;
   case '-':
+    if (check_sub(left_val, right_val) != 0) {
+      cell->state = CELL_ERROR;
+      return -1;
+    }
     result = left_val - right_val;
     break;
   case '*':
+    if (check_mul(left_val, right_val) != 0) {
+      cell->state = CELL_ERROR;
+      return -1;
+    }
     result = left_val * right_val;
     break;
   case '/':
-    if (right_val == 0) {
+    if (right_val == 0 || (left_val == INT64_MIN && right_val == -1)) {
       cell->state = CELL_ERROR;
       return -1;
     }
