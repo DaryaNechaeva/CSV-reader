@@ -15,9 +15,8 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  compute_table(&table);
+  int ret = compute_table(&table);
   print_csv(&table);
-
   table_free(&table);
-  return 0;
+  return ret;
 }
