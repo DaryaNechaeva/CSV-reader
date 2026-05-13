@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  quality-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc make clang-format clang-tidy
+      
+      - name: Check formatting (clang-format)
+        run: |
+          clang-format --dry-run --Werror \
+            src/*.c include/*.h
+
+      - name: Run static analysis (clang-tidy)
+        run: |
+          for f in src/*.c; do
+            clang-tidy "$f" -- \
+              -std=c11 -Iinclude \
+              -Wall -Wextra \
+              -checks='clang-diagnostic-*,clang-analyzer-*,bugprone-*,performance-*,readability-*,-bugprone-easily-swappable-parameters,-bugprone-reserved-identifier,-readability-magic-numbers,-readability-function-cognitive-complexity,-readability-identifier-length,-readability-braces-around-statements' \
+              -warnings-as-errors='*'
+          done
+
+      - name: Build default target
+        run: make all
+
+      - name: Build with Sanitizers
+        run: make san
+
+      - name: Run tests
+        run: make test
