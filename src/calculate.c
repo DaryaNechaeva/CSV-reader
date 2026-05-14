@@ -26,24 +26,44 @@ typedef struct {
 } ParsedFormula;
 
 static int check_add(int64_t a, int64_t b) {
-	if (b > 0 && a > INT64_MAX - b) return -1;
-	if (b < 0 && a < INT64_MIN - b) return -1;
+	if (b > 0 && a > INT64_MAX - b) {
+		return -1;
+	}
+	if (b < 0 && a < INT64_MIN - b) {
+		return -1;
+	}
 	return 0;
 }
 
 static int check_sub(int64_t a, int64_t b) {
-	if (b < 0 && a > INT64_MAX + b) return -1;
-	if (b > 0 && a < INT64_MIN + b) return -1;
+	if (b < 0 && a > INT64_MAX + b) {
+		return -1;
+	}
+	if (b > 0 && a < INT64_MIN + b) {
+		return -1;
+	}
 	return 0;
 }
 
 static int check_mul(int64_t a, int64_t b) {
-	if (a == -1) return b == INT64_MIN ? -1 : 0;
-	if (b == -1) return a == INT64_MIN ? -1 : 0;
-	if (a > 0 && b > 0 && a > INT64_MAX / b) return -1;
-	if (a < 0 && b < 0 && a < INT64_MAX / b) return -1;
-	if (a > 0 && b < 0 && b < INT64_MIN / a) return -1;
-	if (a < 0 && b > 0 && a < INT64_MIN / b) return -1;
+	if (a == -1) {
+		return b == INT64_MIN ? -1 : 0;
+	}
+	if (b == -1) {
+		return a == INT64_MIN ? -1 : 0;
+	}
+	if (a > 0 && b > 0 && a > INT64_MAX / b) {
+		return -1;
+	}
+	if (a < 0 && b < 0 && a < INT64_MAX / b) {
+		return -1;
+	}
+	if (a > 0 && b < 0 && b < INT64_MIN / a) {
+		return -1;
+	}
+	if (a < 0 && b > 0 && a < INT64_MIN / b) {
+		return -1;
+	}
 	return 0;
 }
 
@@ -63,7 +83,9 @@ static int parse_addr(const char *addr, char *col_name, size_t col_name_size, si
 	char *endptr;
 	errno = 0;
 	unsigned long long num = strtoull(addr + i, &endptr, 10);
-	if (errno == ERANGE || endptr == addr + i || *endptr != '\0' || num == 0) return -1;
+	if (errno == ERANGE || endptr == addr + i || *endptr != '\0' || num == 0) {
+		return -1;
+	}
 	*row_num = (size_t)num;
 	return 0;
 }
@@ -79,9 +101,12 @@ static size_t find_row_index(const Table *t, size_t row_id) {
 }
 
 static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
-	while (**cursor == ' ')
+	while (**cursor == ' ') {
 		(*cursor)++;
-	if (**cursor == '\0') return -1;
+	}
+	if (**cursor == '\0') {
+		return -1;
+	}
 
 	const char *start = *cursor;
 
@@ -95,29 +120,43 @@ static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
 		return 0;
 	}
 
-	while (isalpha((unsigned char)**cursor))
+	while (isalpha((unsigned char)**cursor)) {
 		(*cursor)++;
-	if (*cursor == start) return -1;
+	}
+	if (*cursor == start) {
+		return -1;
+	}
 
-	while (isdigit((unsigned char)**cursor))
+	while (isdigit((unsigned char)**cursor)) {
 		(*cursor)++;
+	}
 	size_t len = *cursor - start;
-	if (len == 0) return -1;
+	if (len == 0) {
+		return -1;
+	}
 
 	char buf[MAX_COL_NAME];
-	if (len >= sizeof(buf)) return -1;
+	if (len >= sizeof(buf)) {
+		return -1;
+	}
 	memcpy(buf, start, len);
 	buf[len] = '\0';
 
 	char col_name[MAX_COL_NAME];
 	size_t row_num;
-	if (parse_addr(buf, col_name, sizeof(col_name), &row_num) != 0) return -1;
+	if (parse_addr(buf, col_name, sizeof(col_name), &row_num) != 0) {
+		return -1;
+	}
 
 	size_t col_idx = find_col_index(table, col_name);
-	if (col_idx == SIZE_MAX) return -1;
+	if (col_idx == SIZE_MAX) {
+		return -1;
+	}
 
 	size_t row_idx = find_row_index(table, row_num);
-	if (row_idx == SIZE_MAX) return -1;
+	if (row_idx == SIZE_MAX) {
+		return -1;
+	}
 
 	out->kind = ARG_REF;
 	out->ref_col_idx = col_idx;
@@ -127,8 +166,9 @@ static int parse_arg(const char **cursor, Table *table, ParsedArg *out) {
 
 static int parse_formula(const char *source, Table *table, ParsedFormula *out) {
 	const char *cursor = source;
-	while (*cursor == ' ')
+	while (*cursor == ' ') {
 		cursor++;
+	}
 	if (*cursor != '=') {
 		return -1;
 	}
@@ -138,8 +178,9 @@ static int parse_formula(const char *source, Table *table, ParsedFormula *out) {
 		return -1;
 	}
 
-	while (*cursor == ' ')
+	while (*cursor == ' ') {
 		cursor++;
+	}
 	if (*cursor == '\0' || !strchr("+-*/", *cursor)) {
 		return -1;
 	}
@@ -150,8 +191,9 @@ static int parse_formula(const char *source, Table *table, ParsedFormula *out) {
 		return -1;
 	}
 
-	while (*cursor == ' ')
+	while (*cursor == ' ') {
 		cursor++;
+	}
 	if (*cursor != '\0') {
 		return -1;
 	}
@@ -159,7 +201,9 @@ static int parse_formula(const char *source, Table *table, ParsedFormula *out) {
 }
 
 static int compute_cell(Cell *cell, Table *table, size_t row_idx, size_t col_idx) {
-	if (cell->state == CELL_COMPUTED) return 0;
+	if (cell->state == CELL_COMPUTED) {
+		return 0;
+	}
 	if (cell->state == CELL_COMPUTING) {
 		cell->state = CELL_ERROR;
 		fprintf(stderr, "Error: cell %s%zu has circular reference\n", table->col_names[col_idx],
@@ -201,7 +245,8 @@ static int compute_cell(Cell *cell, Table *table, size_t row_idx, size_t col_idx
 	}
 	cell->state = CELL_COMPUTING;
 
-	int64_t left_val, right_val;
+	int64_t left_val;
+	int64_t right_val;
 	if (f.left.kind == ARG_NUM) {
 		left_val = f.left.num;
 	} else {
@@ -280,7 +325,9 @@ int compute_table(Table *table) {
 	int status = 0;
 	for (size_t i = 0; i < table->num_rows; i++) {
 		for (size_t j = 0; j < table->num_cols; j++) {
-			if (compute_cell(&table->cells[i][j], table, i, j) != 0) status = 1;
+			if (compute_cell(&table->cells[i][j], table, i, j) != 0) {
+				status = 1;
+			}
 		}
 	}
 	return status;
