@@ -15,7 +15,9 @@ static int is_valid_col_name(const char *name) {
 		return 0;
 	}
 	for (size_t i = 0; name[i] != '\0'; i++) {
-		if (!isalpha((unsigned char)name[i])) return 0;
+		if (!isalpha((unsigned char)name[i])) {
+			return 0;
+		}
 	}
 	return 1;
 }
@@ -25,12 +27,16 @@ static int is_valid_row_id(const char *str) {
 		return 0;
 	}
 	for (const char *p = str; *p != '\0'; ++p) {
-		if (!isdigit((unsigned char)*p)) return 0;
+		if (!isdigit((unsigned char)*p)) {
+			return 0;
+		}
 	}
 	char *endptr;
 	errno = 0;
 	uint64_t val = strtoull(str, &endptr, 10);
-	if (errno == ERANGE || val == 0) return 0;
+	if (errno == ERANGE || val == 0) {
+		return 0;
+	}
 	return 1;
 }
 

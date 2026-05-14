@@ -53,7 +53,9 @@ void print_csv(const Table *table) {
 	printf(",");
 	for (size_t j = 0; j < table->num_cols; j++) {
 		printf("%s", table->col_names[j]);
-		if (j + 1 < table->num_cols) printf(",");
+		if (j + 1 < table->num_cols) {
+			printf(",");
+		}
 	}
 	printf("\n");
 	for (size_t i = 0; i < table->num_rows; i++) {
@@ -61,7 +63,9 @@ void print_csv(const Table *table) {
 		for (size_t j = 0; j < table->num_cols; j++) {
 			Cell *c = &table->cells[i][j];
 			printf(",");
-			if (c->source == NULL || c->source[0] == '\0') continue;
+			if (c->source == NULL || c->source[0] == '\0') {
+				continue;
+			}
 			switch (c->state) {
 				case CELL_COMPUTED:
 					printf("%" PRId64, c->value);

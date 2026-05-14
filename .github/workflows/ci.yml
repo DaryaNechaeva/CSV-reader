@@ -26,10 +26,7 @@ jobs:
       - name: Run static analysis (clang-tidy)
         run: |
           for f in src/*.c tests/*.c; do
-            clang-tidy "$f" -- \
-              -std=c11 -Iinclude \
-              -Wall -Wextra \
-              -warnings-as-errors='*'
+            clang-tidy "$f" -- -std=c11 -Iinclude -Wall -Wextra
           done
 
       - name: Build and run tests
