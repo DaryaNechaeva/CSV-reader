@@ -2,12 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main ]
 
 jobs:
-  quality-and-build:
+  build-and-test:
     runs-on: ubuntu-latest
 
     steps:
@@ -18,27 +17,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc make clang-format clang-tidy
-      
+
       - name: Check formatting (clang-format)
         run: |
           clang-format --dry-run --Werror \
-            src/*.c include/*.h
+            src/*.c include/*.h tests/*.c
 
       - name: Run static analysis (clang-tidy)
         run: |
-          for f in src/*.c; do
+          for f in src/*.c tests/*.c; do
             clang-tidy "$f" -- \
               -std=c11 -Iinclude \
               -Wall -Wextra \
-              -checks='clang-diagnostic-*,clang-analyzer-*,bugprone-*,performance-*,readability-*,-bugprone-easily-swappable-parameters,-bugprone-reserved-identifier,-readability-magic-numbers,-readability-function-cognitive-complexity,-readability-identifier-length,-readability-braces-around-statements' \
               -warnings-as-errors='*'
           done
 
-      - name: Build default target
-        run: make all
-
-      - name: Build with Sanitizers
-        run: make san
-
-      - name: Run tests
+      - name: Build and run tests
         run: make test
+
+      - name: Build and run tests with sanitizers
+        run: make test-san
