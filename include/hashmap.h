@@ -2,14 +2,14 @@
 #include <stddef.h>
 
 typedef struct {
-  char *key;
-  size_t value;
+	char *key;
+	size_t value;
 } HashMapEntry;
 
 typedef struct {
-  HashMapEntry *entries;
-  size_t capacity;
-  size_t size;
+	HashMapEntry *entries;
+	size_t capacity;
+	size_t size;
 } HashMap;
 
 void hashmap_init(HashMap *map);
